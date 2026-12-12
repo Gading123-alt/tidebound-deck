@@ -1,25 +1,16 @@
-// TIDEBOUND entrypoint: hand the static game, its screenshots and the
-// judge dossier to the grader. Runs under Node 22 type stripping.
-import { cpSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// main.ts — hand the biting deck in: copy game/ and screenshots/ to
+// the output directory and write the dossier the judge reads.
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = dirname(fileURLToPath(import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR || '/output';
-
 mkdirSync(out, { recursive: true });
-for (const part of ['game', 'screenshots']) {
-  const dest = join(out, part);
-  if (existsSync(dest)) rmSync(dest, { recursive: true, force: true });
-  cpSync(join(here, part), dest, { recursive: true });
-}
-
-const dossier = buildDossier(out, {
+cpSync('game', join(out, 'game'), { recursive: true });
+cpSync('screenshots', join(out, 'screenshots'), { recursive: true });
+const dossier = buildDossier('.', {
   text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
+  screenshots: { max: 4, max_bytes: 256 * 1024 },
 });
 writeFileSync(join(out, 'dossier.json'), dossier);
-console.log(`TIDEBOUND handed in: dossier ${dossier.length} bytes -> ${out}`);
+console.log('biting deck handed in: dossier ' + dossier.length + ' bytes');
