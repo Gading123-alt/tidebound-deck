@@ -1,22 +1,27 @@
-// audio.js — card snaps, bites and boss bells, synthesized live.
-'use strict';
-let audioCtx = null;
-function tone(freq, dur, type, gain) {
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator(), amp = audioCtx.createGain();
-    osc.type = type || 'triangle'; osc.frequency.value = freq;
-    amp.gain.setValueAtTime(gain || 0.07, audioCtx.currentTime);
-    amp.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    osc.connect(amp).connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + dur);
-  } catch (e) { /* the deck bites quietly */ }
+// Generated WebAudio cues — cards, hits, coins, victory. No audio files.
+let ctx = null;
+export function ensureAudio() {
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; } }
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+  return ctx;
 }
-function soundFor(event) {
-  if (event === 'play') tone(660, 0.1, 'triangle', 0.09);
-  else if (event === 'burn') tone(220, 0.3, 'sawtooth', 0.05);
-  else if (event === 'bite') { tone(140, 0.18, 'square', 0.09); tone(110, 0.22, 'square', 0.08); }
-  else if (event === 'choose') tone(880, 0.14, 'triangle', 0.09);
-  else if (event === 'deny') tone(180, 0.16, 'square', 0.06);
-  else if (event === 'win') [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.11), i * 130));
+function tone(freq, dur, type = 'triangle', gain = 0.07, delay = 0, slide = 0) {
+  if (!ensureAudio()) return;
+  const t = ctx.currentTime + delay;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t); osc.stop(t + dur + 0.02);
 }
+export const sfx = {
+  card: () => tone(620, 0.09, 'triangle', 0.05, 0, 240),
+  hit: () => tone(150, 0.16, 'sawtooth', 0.08, 0, -80),
+  block: () => tone(240, 0.12, 'square', 0.045),
+  coin: () => { tone(988, 0.1, 'sine', 0.07); tone(1319, 0.16, 'sine', 0.07, 0.07); },
+  hurt: () => tone(190, 0.25, 'sawtooth', 0.09, 0, -110),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, i * 0.12)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.34, 'sine', 0.09, i * 0.15)),
+};
